@@ -1,0 +1,45 @@
+name: Repair editor source
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repair original project packaging
+        env:
+          REPAIR_MODE: racing_descriptor
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,re,os,subprocess
+          root=Path.cwd();repo=os.environ['GITHUB_REPOSITORY'];mode=os.environ['REPAIR_MODE'];report={'repository':repo,'mode':mode,'editor_build_tested':False}
+          if mode=='racing_descriptor':
+           versions=[]
+           for p in root.glob('Content/**/*.uasset'):
+            with p.open('rb')as f:head=f.read(65536)
+            for m in re.finditer(rb'\+\+UE5\+Release-(\d+)\.(\d+)',head):versions.append(m[1].decode()+'.'+m[2].decode())
+           if not versions:raise RuntimeError('Could not identify the engine release from the original asset headers')
+           from collections import Counter
+           version=Counter(versions).most_common(1)[0][0];descriptor={'FileVersion':3,'EngineAssociation':version,'Category':'','Description':'Car racing project','Plugins':[{'Name':'ChaosVehiclesPlugin','Enabled':True}]};(root/'CarRacingGame.uproject').write_text(json.dumps(descriptor,indent=2));config=root/'Config';config.mkdir(exist_ok=True);(config/'DefaultEngine.ini').write_text('[/Script/EngineSettings.GameMapsSettings]\nEditorStartupMap=/Game/VehicleTemplate/Maps/VehicleExampleMap\nGameDefaultMap=/Game/VehicleTemplate/Maps/VehicleExampleMap\n');report.update(engine_version=version,descriptor_added=True,map='/Game/VehicleTemplate/Maps/VehicleExampleMap')
+           # Retain the original source and documentation; add a concrete entry point.
+           p=root/'README.md';text=p.read_text();text+='\n## Local Unreal editor setup\n\nDownload and extract the repository ZIP, then open `CarRacingGame.uproject` with Unreal Engine '+version+'. The engine version was read from the included assets. Enable the bundled engine Chaos Vehicles plugin if prompted. The included vehicle map is configured as the startup map. Use Play to inspect the source scene, then Platforms → Windows → Package Project to attempt a Windows build. A successful editor import and packaged build have not been tested. Original asset dependencies may still require setup.\n';p.write_text(text)
+          elif mode=='rpg_module':
+           descriptor=root/'RPGProject/RPGProject.uproject';cfg=json.loads(descriptor.read_text());needle=b'/Script/RPGProject';refs=[]
+           for p in (root/'RPGProject/Content').rglob('*'):
+            if p.suffix not in ['.uasset','.umap']:continue
+            data=p.read_bytes()
+            if needle in data or '/Script/RPGProject'.encode('utf-16-le')in data:refs.append(str(p.relative_to(root)))
+           report['native_module_asset_references']=refs
+           if not refs:
+            cfg.pop('Modules',None);descriptor.write_text(json.dumps(cfg,indent=2));report['unused_native_module_removed']=True
+            p=root/'README.md';text=p.read_text();text+='\n## Local editor entry point\n\nOpen `RPGProject/RPGProject.uproject` in Unreal Engine '+str(cfg.get('EngineAssociation','4.24'))+'. Open `Content/ThirdPersonBP/Maps/ThirdPersonExampleMap.umap` and use Play to test the included Blueprint game. The descriptor previously listed an absent native module. No included map or asset references that module, so the descriptor now opens as a Blueprint project. This is a source/configuration check; editor execution and packaging have not been tested.\n';p.write_text(text)
+           else:report['blocker']='The original native module is absent and its classes are referenced by included assets. It cannot be reconstructed as the original source from these files.'
+          (root/'LOCAL_BUILD_AUDIT.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
+          subprocess.run(['git','config','user.name','github-actions[bot]'],check=True);subprocess.run(['git','config','user.email','41898282+github-actions[bot]@users.noreply.github.com'],check=True);subprocess.run(['git','add','README.md','LOCAL_BUILD_AUDIT.json']+(['CarRacingGame.uproject','Config/DefaultEngine.ini']if mode=='racing_descriptor'else['RPGProject/RPGProject.uproject']),check=True)
+          if subprocess.run(['git','diff','--cached','--quiet']).returncode:
+           subprocess.run(['git','commit','-m','Repair editor project configuration and document local build requirements'],check=True);subprocess.run(['git','push','origin','HEAD'],check=True)
+          PY
