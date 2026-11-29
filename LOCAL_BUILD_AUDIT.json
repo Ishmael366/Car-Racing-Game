@@ -1,0 +1,8 @@
+{
+  "repository": "Ishmael366/Car-Racing-Game",
+  "mode": "racing_descriptor",
+  "editor_build_tested": false,
+  "engine_version": "5.0",
+  "descriptor_added": true,
+  "map": "/Game/VehicleTemplate/Maps/VehicleExampleMap"
+}
