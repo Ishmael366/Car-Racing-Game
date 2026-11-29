@@ -15,10 +15,6 @@
     "ResetCar",
     "SwitchCamera"
   ],
-  "input_mappings_added": 5,
-  "unmapped_inputs": [
-    "LookRight",
-    "ResetCar",
-    "SwitchCamera"
-  ]
+  "input_mappings_added": 8,
+  "unmapped_inputs": []
 }
