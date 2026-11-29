@@ -4,5 +4,21 @@
   "editor_build_tested": false,
   "engine_version": "5.0",
   "descriptor_added": true,
-  "map": "/Game/VehicleTemplate/Maps/VehicleExampleMap"
+  "map": "/Game/VehicleTemplate/Maps/VehicleExampleMap",
+  "input_axes": [
+    "LookRight",
+    "MoveForward",
+    "MoveRight"
+  ],
+  "input_actions": [
+    "Handbrake",
+    "ResetCar",
+    "SwitchCamera"
+  ],
+  "input_mappings_added": 5,
+  "unmapped_inputs": [
+    "LookRight",
+    "ResetCar",
+    "SwitchCamera"
+  ]
 }
